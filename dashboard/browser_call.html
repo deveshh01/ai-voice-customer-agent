@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Voice Agent — Browser Call (Free, No Phone Number Needed)</title>
+<script src="https://sdk.twilio.com/js/voice/releases/2.11.2/twilio.min.js"></script>
+<style>
+  body {
+    font-family: -apple-system, Segoe UI, Roboto, sans-serif;
+    max-width: 480px;
+    margin: 60px auto;
+    text-align: center;
+    color: #1a1a2e;
+  }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  p.subtitle { color: #666; margin-top: 0; }
+  #callBtn {
+    width: 140px;
+    height: 140px;
+    border-radius: 50%;
+    border: none;
+    background: #22c55e;
+    color: white;
+    font-size: 18px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.15s, background 0.2s;
+  }
+  #callBtn:hover { transform: scale(1.05); }
+  #callBtn.active { background: #ef4444; }
+  #status {
+    margin-top: 24px;
+    font-size: 15px;
+    color: #444;
+    min-height: 24px;
+  }
+  #log {
+    margin-top: 30px;
+    text-align: left;
+    background: #f4f4f7;
+    border-radius: 10px;
+    padding: 14px;
+    font-size: 13px;
+    color: #555;
+    max-height: 200px;
+    overflow-y: auto;
+  }
+</style>
+</head>
+<body>
+  <h1>🎧 Talk to the Voice Agent</h1>
+  <p class="subtitle">Free browser call — no phone number, no charges, just your mic.</p>
+
+  <button id="callBtn">📞 Call</button>
+  <div id="status">Not connected</div>
+  <div id="log"></div>
+
+<script>
+  let device = null;
+  let activeCall = null;
+  const callBtn = document.getElementById('callBtn');
+  const statusEl = document.getElementById('status');
+  const logEl = document.getElementById('log');
+
+  function log(msg) {
+    const line = document.createElement('div');
+    line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+    logEl.prepend(line);
+  }
+
+  async function setupDevice() {
+    statusEl.textContent = 'Requesting access token...';
+    const res = await fetch('/token');
+    const data = await res.json();
+    log(`Got access token for identity: ${data.identity}`);
+
+    device = new Twilio.Device(data.token, { logLevel: 1 });
+
+    device.on('registered', () => {
+      statusEl.textContent = 'Ready — click Call to talk to the agent';
+      log('Device registered with Twilio');
+    });
+
+    device.on('error', (err) => {
+      log(`Error: ${err.message}`);
+      statusEl.textContent = `Error: ${err.message}`;
+    });
+
+    await device.register();
+  }
+
+  callBtn.addEventListener('click', async () => {
+    if (activeCall) {
+      activeCall.disconnect();
+      return;
+    }
+
+    if (!device) {
+      await setupDevice();
+    }
+
+    statusEl.textContent = 'Calling the agent...';
+    log('Placing outbound call to voice agent (no PSTN, no charge)');
+    activeCall = await device.connect({ params: { From: 'browser-test-user' } });
+
+    callBtn.textContent = '🔴 Hang Up';
+    callBtn.classList.add('active');
+
+    activeCall.on('accept', () => {
+      statusEl.textContent = '🟢 Connected — say hello!';
+      log('Call connected');
+    });
+
+    activeCall.on('disconnect', () => {
+      statusEl.textContent = 'Call ended';
+      log('Call disconnected');
+      callBtn.textContent = '📞 Call';
+      callBtn.classList.remove('active');
+      activeCall = null;
+    });
+  });
+</script>
+</body>
+</html>

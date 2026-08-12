@@ -1,0 +1,16 @@
+cat > .gitignore << 'EOF'
+.env
+
+# Python
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+data/business.db
+data/chroma_db/
+logs/
+
+# OS
+.DS_Store
+EOF
